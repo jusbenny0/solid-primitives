@@ -1,0 +1,43 @@
+name: Fork CI
+
+on:
+  push:
+    branches: ["ci/**"]
+
+jobs:
+  build-test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: pnpm/action-setup@v6
+
+      - name: Setup Node.js environment
+        uses: actions/setup-node@v5
+        with:
+          node-version: 26
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install
+
+      - name: Build all packages
+        run: pnpm build
+
+      - name: Verify packed packages (manifests and built output)
+        run: pnpm run verify:manifests
+
+      - name: Check solid-js peer changes ship as a major
+        run: pnpm run test:scripts && pnpm run check:peer-major
+
+      - name: Lint
+        if: success() || failure()
+        run: pnpm lint
+
+      - name: Format
+        if: success() || failure()
+        run: pnpm run format:check
+
+      - name: Test all packages
+        if: success() || failure()
+        run: pnpm test
