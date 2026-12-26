@@ -1,0 +1,65 @@
+name: Fork CI
+
+on:
+  push:
+    branches: ["ci/**"]
+
+jobs:
+  build-test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: pnpm/action-setup@v6
+
+      - name: Setup Node.js environment
+        uses: actions/setup-node@v5
+        with:
+          node-version: 26
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install
+
+      - name: Build all packages
+        run: pnpm build
+
+      - name: Verify packed packages (manifests and built output)
+        run: pnpm run verify:manifests
+
+      - name: Check solid-js peer changes ship as a major
+        run: pnpm run test:scripts && pnpm run check:peer-major
+
+      - name: Lint
+        if: success() || failure()
+        run: pnpm lint
+
+      - name: Format
+        if: success() || failure()
+        run: pnpm run format:check
+
+      - name: Test all packages
+        if: success() || failure()
+        run: pnpm test
+
+  without-fix:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 26
+          cache: pnpm
+      - run: pnpm install
+      - name: New test passes with the fix
+        run: pnpm vitest -c ./configs/vitest.config.ts run packages/upload/test/index
+      - name: Only the new test fails without the fix
+        run: |
+          git checkout 0495094c -- packages/upload/src
+          if pnpm vitest -c ./configs/vitest.config.ts run packages/upload/test/index > out.log 2>&1; then cat out.log; exit 1; fi
+          cat out.log
+          grep -q "removeFile marks the other in-flight files as aborted" out.log
+          sed 's/\x1b\[[0-9;]*m//g' out.log | grep -Eq "Tests +1 failed"
