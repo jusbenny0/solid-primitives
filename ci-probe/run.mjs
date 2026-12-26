@@ -14,7 +14,7 @@ const cases = [
   ["Ctrl+A ends with image", "one<img width=20 height=20>", all],
   ["triple click plain", "Hello world", triple("#e")],
   ["triple click nested", "Hello, <b>World</b>!", triple("#e")],
-  ["triple click 1st paragraph", "<p>one</p><p>two</p>", triple("#e p")],
+  ["triple click 1st paragraph", "<p>one</p><p>two</p>", triple("#e p:first-child")],
   ["triple click 2nd paragraph", "<p>one</p><p>two</p>", triple("#e p + p")],
   ["triple click line before <br>", "one<br>two", triple("#e")],
   ["type a, Enter, Enter (caret on empty line)", "", async p => { await p.locator("#e").focus(); await p.keyboard.type("abc"); await p.keyboard.press("Enter"); await p.keyboard.press("Enter"); }],

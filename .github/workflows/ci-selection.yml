@@ -1,7 +1,7 @@
 name: ci selection
 on: { push: { branches: ["ci/selection-element-offset"] } }
 permissions: { contents: read }
-env: { BASE: 0495094c28717739e78140b19d701320210e5ff9 }
+env: { NO_COLOR: "1", BASE: 0495094c28717739e78140b19d701320210e5ff9 }
 jobs:
   full:
     runs-on: ubuntu-latest
@@ -32,7 +32,7 @@ jobs:
           git checkout $BASE -- packages/selection/src/index.ts
           if pnpm vitest run -c ./configs/vitest.config.ts packages/selection/test/index.test.tsx > out.txt 2>&1; then cat out.txt; exit 1; fi
           cat out.txt
-          grep -q "5 failed | 9 passed" out.txt
+          sed "s/\x1b\[[0-9;]*m//g" out.txt | grep -q "5 failed | 9 passed"
   browsers:
     runs-on: ubuntu-latest
     steps:
