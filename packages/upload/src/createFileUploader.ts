@@ -117,6 +117,8 @@ function createFileUploader(send: SendFunction): FileUploader {
     setFiles(s => {
       const idx = s.findIndex(f => f.file.name === fileName);
       if (idx !== -1) s.splice(idx, 1);
+      // The generation bump above drops the writes of the aborted requests, so set their status here.
+      for (const f of s) if (f.status === "uploading") f.status = "aborted";
     });
   };
 
