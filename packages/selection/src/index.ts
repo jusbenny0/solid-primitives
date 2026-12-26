@@ -24,11 +24,14 @@ export const getTextNodes = (startNode: Node): Node[] => {
   return textNodes;
 };
 
-const addNodeLength = (length: number, node: Node) => length + (node as Text).data.length;
-
-const getRangePos = (container: Node, offset: number, texts: Node[]) => {
-  const index = texts.findIndex(text => text === container || text.parentElement === container);
-  return index === -1 ? NaN : texts.slice(0, index).reduce(addNodeLength, 0) + offset;
+const getRangePos = (container: Node, offset: number, parent: Node, texts: Node[]) => {
+  // getTextNodes also walks the siblings after parent, so texts[0] can be outside of it
+  if (!texts[0] || !parent.contains(texts[0])) return NaN;
+  // On an element, offset counts child nodes, so let a range measure the text before it
+  const range = document.createRange();
+  range.setStart(parent, 0);
+  range.setEnd(container, offset);
+  return range.toString().length;
 };
 
 const getParent = (node: Node | null): Node | null =>
@@ -78,10 +81,10 @@ export const createSelection = (): [Accessor<HTMLSelection>, Setter<HTMLSelectio
       return setSelection([null, NaN, NaN]);
     }
     const texts = getTextNodes(parent);
-    const startPosition = getRangePos(range.startContainer, range.startOffset, texts);
+    const startPosition = getRangePos(range.startContainer, range.startOffset, parent, texts);
     const endPosition = range.collapsed
       ? startPosition
-      : getRangePos(range.endContainer, range.endOffset, texts);
+      : getRangePos(range.endContainer, range.endOffset, parent, texts);
     setSelection([parent as HTMLElement, startPosition, endPosition]);
   };
   if (!hydrating) selectionHandler();
