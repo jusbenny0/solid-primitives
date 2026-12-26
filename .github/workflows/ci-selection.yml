@@ -1,0 +1,52 @@
+name: ci selection
+on: { push: { branches: ["ci/selection-element-offset"] } }
+permissions: { contents: read }
+env: { BASE: 0495094c28717739e78140b19d701320210e5ff9 }
+jobs:
+  full:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v5
+        with: { node-version: 26, cache: pnpm }
+      - run: rm -rf ci-probe && pnpm install
+      - run: pnpm build
+      - run: pnpm run verify:manifests
+      - run: pnpm run test:scripts
+      - run: pnpm lint
+      - run: pnpm format:check
+      - run: pnpm test
+  without-fix:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with: { fetch-depth: 0 }
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v5
+        with: { node-version: 26, cache: pnpm }
+      - run: pnpm install
+      - name: New tests must fail without the fix
+        run: |
+          pnpm vitest run -c ./configs/vitest.config.ts packages/selection/test/index.test.tsx
+          git checkout $BASE -- packages/selection/src/index.ts
+          if pnpm vitest run -c ./configs/vitest.config.ts packages/selection/test/index.test.tsx > out.txt 2>&1; then cat out.txt; exit 1; fi
+          cat out.txt
+          grep -q "5 failed | 9 passed" out.txt
+  browsers:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with: { fetch-depth: 0 }
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v5
+        with: { node-version: 26, cache: pnpm }
+      - run: pnpm install
+      - run: git show $BASE:packages/selection/src/index.ts > packages/selection/src/before.ts
+      - run: |
+          cp ci-probe/entry.ts packages/selection/entry.ts
+          sed -i 's#../packages/selection/src#./src#' packages/selection/entry.ts
+          pnpm exec esbuild packages/selection/entry.ts --bundle --format=iife --conditions=@solid-primitives/source,browser --outfile=ci-probe/out.js
+      - run: |
+          mkdir ../pw && cd ../pw && npm init -y >/dev/null && npm i playwright && npx playwright install --with-deps chromium firefox webkit > install.log 2>&1 || { tail -30 install.log; exit 1; }
+          mkdir ci-probe && cp $GITHUB_WORKSPACE/ci-probe/{run.mjs,out.js} ci-probe/ && node ci-probe/run.mjs
