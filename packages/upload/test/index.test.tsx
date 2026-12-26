@@ -893,6 +893,33 @@ describe("createFileUploader", () => {
     dispose();
   });
 
+  it("removeFile marks the other in-flight files as aborted and keeps finished ones", async () => {
+    const { send, resolveCall, rejectCall } = makeBlockingSend();
+    const { upload, files, status, removeFile, dispose } = createRoot(dispose => ({
+      ...createFileUploader(send),
+      dispose,
+    }));
+
+    const uploadPromise = upload(["a", "b", "c", "d"].map(makeUploadFile));
+    resolveCall(1, "done");
+    rejectCall(2, new Error("failed"));
+    await new Promise(r => setTimeout(r));
+    flush();
+    expect(files.map(f => f.status)).toEqual(["uploading", "success", "error", "uploading"]);
+
+    removeFile("a");
+    await uploadPromise;
+    flush();
+    expect(files.map(f => f.status)).toEqual(["success", "error", "aborted"]);
+    expect(files[2]!.error).toBeNull();
+    expect(status()).toBe("error");
+
+    removeFile("c");
+    flush();
+    expect(status()).toBe("aborted");
+    dispose();
+  });
+
   it("clearFiles on an already-empty list is a no-op", () => {
     const { status, clearFiles, dispose } = createRoot(dispose => ({
       ...createFileUploader(makeBlockingSend().send),
